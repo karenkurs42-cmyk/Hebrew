@@ -1,0 +1,170 @@
+(function (root) {
+  'use strict';
+  var App = (root.IvritApp = root.IvritApp || {});
+
+  /**
+   * Удаляет огласовки (никкуд) и знаки кантилляции для режима "без огласовок".
+   */
+  App.stripNiqqud = function (str) {
+    if (!str) return '';
+    return str.replace(/[\u0591-\u05C7]/g, '');
+  };
+
+  App.VOCAB = [
+    // Блок 0 — Фонетика, гортанные и базовые слова (Гл. 2–5)
+    { id: 'v_adam', heb: 'אָדָם', translit: 'ʾāḏām', ru: 'человек, Адам, человечество', pos: 'сущ.', gender: 'м.', chapter: 'Гл. 3', lessonId: 'm-0-1', root: 'אדם', note: 'Начинается со слабой гортанной א; собирательное в синтаксисе' },
+    { id: 'v_av', heb: 'אָב', translit: 'ʾāḇ', ru: 'отец', pos: 'сущ.', gender: 'м.', plural: 'אָבוֹת', chapter: 'Гл. 3', lessonId: 'm-0-1', note: 'Мн. ч. имеет женское окончание -וֹת, но род мужской' },
+    { id: 'v_ah', heb: 'אָח', translit: 'ʾāḥ', ru: 'брат', pos: 'сущ.', gender: 'м.', plural: 'אַחִים', chapter: 'Гл. 3', lessonId: 'm-0-1', note: 'Заканчивается на сильную гортанную ח' },
+    { id: 'v_elohim', heb: 'אֱלֹהִים', translit: 'ʾĕlōhîm', ru: 'Бог, боги', pos: 'сущ.', gender: 'м.', chapter: 'Гл. 3', lessonId: 'm-0-1', note: 'Pluralis majestatis; с истинным Богом согласуется в ед. ч.' },
+    { id: 'v_erets', heb: 'אֶרֶץ', translit: 'ʾereṣ', ru: 'земля, страна', pos: 'сущ.', gender: 'ж.', plural: 'אֲרָצוֹת', chapter: 'Гл. 3', lessonId: 'm-0-1', mnemonic: 'С артиклем удлиняется: הָאָרֶץ («в земле гора...»)' },
+    { id: 'v_har', heb: 'הַר', translit: 'har', ru: 'гора', pos: 'сущ.', gender: 'м.', plural: 'הָרִים', chapter: 'Гл. 6', lessonId: 'm-0-1', mnemonic: 'С артиклем: הָהָר; мн. ч. с артиклем: הֶהָרִים' },
+    { id: 'v_ir', heb: 'עִיר', translit: 'ʿîr', ru: 'город', pos: 'сущ.', gender: 'ж.', plural: 'עָרִים', chapter: 'Гл. 4', lessonId: 'm-0-1', note: 'Женский род без окончания -ה' },
+    { id: 'v_rosh', heb: 'רֹאשׁ', translit: 'rōʾš', ru: 'голова, глава, вершина', pos: 'сущ.', gender: 'м.', plural: 'רָאשִׁים', chapter: 'Гл. 4', lessonId: 'm-0-1', note: 'ר ведёт себя как слабая гортанная' },
+    { id: 'v_ruach', heb: 'רוּחַ', translit: 'rûaḥ', ru: 'дух, ветер, дыхание', pos: 'сущ.', gender: 'ж./м.', plural: 'רוּחוֹת', chapter: 'Гл. 4', lessonId: 'm-0-1', note: 'В конце слова pathach furtivum под ח' },
+    { id: 'v_davar', heb: 'דָּבָר', translit: 'dāḇār', ru: 'слово, вещь, дело', pos: 'сущ.', gender: 'м.', plural: 'דְּבָרִים', chapter: 'Гл. 2', lessonId: 'm-0-2', note: 'Классический образец редукции гласных в сопряжении (דְּבַר־)' },
+    { id: 'v_melech', heb: 'מֶלֶךְ', translit: 'meleḵ', ru: 'царь', pos: 'сущ.', gender: 'м.', plural: 'מְלָכִים', chapter: 'Гл. 2', lessonId: 'm-0-2', note: 'Сеголатное имя; основа מַלְכּ־' },
+    { id: 'v_bayit', heb: 'בַּיִת', translit: 'bayiṯ', ru: 'дом, семья', pos: 'сущ.', gender: 'м.', plural: 'בָּתִּים', chapter: 'Гл. 5', lessonId: 'm-0-2', note: 'Сопряжённое состояние ед. ч.: בֵּית' },
+    { id: 'v_hokhma', heb: 'חָכְמָה', translit: 'ḥoḵmâ', ru: 'мудрость', pos: 'сущ.', gender: 'ж.', chapter: 'Гл. 5', lessonId: 'm-0-2', note: 'Первый слог закрытый безударный — стоит камес-хатуф (читается "о")!' },
+    { id: 'v_qodesh', heb: 'קֹדֶשׁ', translit: 'qōḏeš', ru: 'святость, святыня', pos: 'сущ.', gender: 'м.', plural: 'קֳדָשִׁים', chapter: 'Гл. 5', lessonId: 'm-0-2', note: 'В сопряжении и с суффиксами основа קָדְשׁ־ (qodš-)' },
+
+    // Блок 1 — Урок 1.1 Артикль и вопросительная הֲ (Гл. 6)
+    { id: 'v_yom', heb: 'יוֹם', translit: 'yôm', ru: 'день', pos: 'сущ.', gender: 'м.', plural: 'יָמִים', chapter: 'Гл. 6', lessonId: 'm-1-1', note: 'Дв. ч. יוֹמַיִם («два дня»)' },
+    { id: 'v_layla', heb: 'לַיְלָה', translit: 'laylâ', ru: 'ночь', pos: 'сущ.', gender: 'м.', plural: 'לֵילוֹת', chapter: 'Гл. 6', lessonId: 'm-1-1', note: 'Исключение: окончание -ה, но род мужской!' },
+    { id: 'v_qol', heb: 'קוֹל', translit: 'qôl', ru: 'голос, звук', pos: 'сущ.', gender: 'м.', plural: 'קוֹלוֹת', chapter: 'Гл. 6', lessonId: 'm-1-1' },
+    { id: 'v_am', heb: 'עַם', translit: 'ʿam', ru: 'народ', pos: 'сущ.', gender: 'м.', plural: 'עַמִּים', chapter: 'Гл. 6', lessonId: 'm-1-1', mnemonic: 'С артиклем удлиняется: הָעָם' },
+    { id: 'v_aron', heb: 'אֲרוֹן', translit: 'ʾărôn', ru: 'ковчег, ящик', pos: 'сущ.', gender: 'м.', chapter: 'Гл. 6', lessonId: 'm-1-1', mnemonic: 'С артиклем удлиняется: הָאָרוֹן' },
+    { id: 'v_heikhal', heb: 'הֵיכָל', translit: 'hêḵāl', ru: 'храм, дворец', pos: 'сущ.', gender: 'м.', plural: 'הֵיכָלוֹת', chapter: 'Гл. 6', lessonId: 'm-1-1', note: 'С артиклем: הַהֵיכָל (виртуальное удвоение)' },
+    { id: 'v_hoshekh', heb: 'חֹשֶׁךְ', translit: 'ḥōšeḵ', ru: 'тьма', pos: 'сущ.', gender: 'м.', chapter: 'Гл. 6', lessonId: 'm-1-1', note: 'С артиклем: הַחֹשֶׁךְ' },
+    { id: 'v_afar', heb: 'עָפָר', translit: 'ʿāp̄ār', ru: 'прах, пыль', pos: 'сущ.', gender: 'м.', chapter: 'Гл. 6', lessonId: 'm-1-1', note: 'С артиклем: הֶעָפָר (безударный עָ)' },
+    { id: 'v_mi', heb: 'מִי', translit: 'mî', ru: 'кто?', pos: 'вопр. мест.', chapter: 'Гл. 6', lessonId: 'm-1-1' },
+    { id: 'v_ma', heb: 'מָה', translit: 'mâ', ru: 'что? как?', pos: 'вопр. мест.', chapter: 'Гл. 6', lessonId: 'm-1-1', note: 'Часто с маккефом: מַה־ (+ дагеш форте в следующей букве)' },
+
+    // Урок 1.2 Слитные предлоги и מִן (Гл. 7)
+    { id: 'v_be', heb: 'בְּ', translit: 'bə', ru: 'в, посредством, с (инструм.)', pos: 'предлог', chapter: 'Гл. 7', lessonId: 'm-1-2', mnemonic: 'Слитный предлог (внутри / с помощью)' },
+    { id: 'v_le', heb: 'לְ', translit: 'lə', ru: 'к, для, у (принадлежность)', pos: 'предлог', chapter: 'Гл. 7', lessonId: 'm-1-2' },
+    { id: 'v_ke', heb: 'כְּ', translit: 'kə', ru: 'как, подобно, около', pos: 'предлог', chapter: 'Гл. 7', lessonId: 'm-1-2' },
+    { id: 'v_min', heb: 'מִן', translit: 'min', ru: 'из, от, чем (сравнит.)', pos: 'предлог', chapter: 'Гл. 7', lessonId: 'm-1-2', note: 'Перед согласной ассимилируется в מִ + дагеш форте; перед гортанной מֵ' },
+    { id: 'v_derekh', heb: 'דֶּרֶךְ', translit: 'dereḵ', ru: 'дорога, путь, образ жизни', pos: 'сущ.', gender: 'м./ж.', plural: 'דְּרָכִים', chapter: 'Гл. 7', lessonId: 'm-1-2' },
+    { id: 'v_makom', heb: 'מָקוֹם', translit: 'māqôm', ru: 'место', pos: 'сущ.', gender: 'м.', plural: 'מְקוֹמוֹת', chapter: 'Гл. 7', lessonId: 'm-1-2' },
+    { id: 'v_kohen', heb: 'כֹּהֵן', translit: 'kōhēn', ru: 'священник', pos: 'сущ.', gender: 'м.', plural: 'כֹּהֲנִים', chapter: 'Гл. 7', lessonId: 'm-1-2' },
+    { id: 'v_navi', heb: 'נָבִיא', translit: 'nāḇîʾ', ru: 'пророк', pos: 'сущ.', gender: 'м.', plural: 'נְבִיאִים', chapter: 'Гл. 7', lessonId: 'm-1-2' },
+    { id: 'v_torah', heb: 'תּוֹרָה', translit: 'tôrâ', ru: 'закон, наставление, Тора', pos: 'сущ.', gender: 'ж.', plural: 'תּוֹרוֹת', chapter: 'Гл. 7', lessonId: 'm-1-2' },
+    { id: 'v_olam', heb: 'עוֹלָם', translit: 'ʿôlām', ru: 'вечность, давнее время', pos: 'сущ.', gender: 'м.', chapter: 'Гл. 7', lessonId: 'm-1-2', note: 'לְעוֹלָם — навеки' },
+    { id: 'v_el', heb: 'אֶל־', translit: 'ʾel', ru: 'к, по направлению к', pos: 'предлог', chapter: 'Гл. 7', lessonId: 'm-1-2' },
+    { id: 'v_al', heb: 'עַל־', translit: 'ʿal', ru: 'на, над, о, против', pos: 'предлог', chapter: 'Гл. 7', lessonId: 'm-1-2' },
+
+    // Урок 1.3 Союз וְ и союзы (Гл. 8)
+    { id: 'v_ve', heb: 'וְ', translit: 'wə', ru: 'и, а, но', pos: 'союз', chapter: 'Гл. 8', lessonId: 'm-1-3', mnemonic: 'Перед шва и БМП (ב מ פ) превращается в וּ' },
+    { id: 'v_asher', heb: 'אֲשֶׁר', translit: 'ʾăšer', ru: 'который, что', pos: 'отн. част.', chapter: 'Гл. 8', lessonId: 'm-1-3' },
+    { id: 'v_ki', heb: 'כִּי', translit: 'kî', ru: 'что, потому что, ибо, когда, если', pos: 'союз', chapter: 'Гл. 8', lessonId: 'm-1-3', note: 'כִּי אִם — но, кроме как' },
+    { id: 'v_im', heb: 'אִם', translit: 'ʾim', ru: 'если, ли', pos: 'союз', chapter: 'Гл. 8', lessonId: 'm-1-3' },
+    { id: 'v_o', heb: 'אוֹ', translit: 'ʾô', ru: 'или', pos: 'союз', chapter: 'Гл. 8', lessonId: 'm-1-3' },
+    { id: 'v_pen', heb: 'פֶּן־', translit: 'pen', ru: 'чтобы не', pos: 'союз', chapter: 'Гл. 8', lessonId: 'm-1-3' },
+    { id: 'v_emet', heb: 'אֱמֶת', translit: 'ʾĕmeṯ', ru: 'истина, верность', pos: 'сущ.', gender: 'ж.', chapter: 'Гл. 8', lessonId: 'm-1-3', note: 'С союзом: וֶאֱמֶת' },
+    { id: 'v_chesed', heb: 'חֶסֶד', translit: 'ḥeseḏ', ru: 'милость, заветная верность', pos: 'сущ.', gender: 'м.', chapter: 'Гл. 8', lessonId: 'm-1-3', note: 'Частый гендиадис: חֶסֶד וֶאֱמֶת' },
+    { id: 'v_brit', heb: 'בְּרִית', translit: 'bərîṯ', ru: 'завет, союз', pos: 'сущ.', gender: 'ж.', chapter: 'Гл. 8', lessonId: 'm-1-3' },
+    { id: 'v_shalom', heb: 'שָׁלוֹם', translit: 'šālôm', ru: 'мир, благополучие, целостность', pos: 'сущ.', gender: 'м.', chapter: 'Гл. 8', lessonId: 'm-1-3' },
+
+    // Урок 1.4 Род, число, прилагательные (Гл. 9–10)
+    { id: 'v_sus', heb: 'סוּס', translit: 'sûs', ru: 'конь', pos: 'сущ.', gender: 'м.', plural: 'סוּסִים', chapter: 'Гл. 9', lessonId: 'm-1-4' },
+    { id: 'v_susa', heb: 'סוּסָה', translit: 'sûsâ', ru: 'кобыла', pos: 'сущ.', gender: 'ж.', plural: 'סוּסוֹת', chapter: 'Гл. 9', lessonId: 'm-1-4' },
+    { id: 'v_ish', heb: 'אִישׁ', translit: 'ʾîš', ru: 'муж, мужчина, человек', pos: 'сущ.', gender: 'м.', plural: 'אֲנָשִׁים', chapter: 'Гл. 9', lessonId: 'm-1-4', note: 'Нерегулярное мн. ч. אֲנָשִׁים' },
+    { id: 'v_isha', heb: 'אִשָּׁה', translit: 'ʾiššâ', ru: 'жена, женщина', pos: 'сущ.', gender: 'ж.', plural: 'נָשִׁים', chapter: 'Гл. 9', lessonId: 'm-1-4', note: 'Сопряж. ед. ч. אֵשֶׁת; мн. ч. נָשִׁים' },
+    { id: 'v_ben', heb: 'בֵּן', translit: 'bēn', ru: 'сын', pos: 'сущ.', gender: 'м.', plural: 'בָּנִים', chapter: 'Гл. 9', lessonId: 'm-1-4' },
+    { id: 'v_bat', heb: 'בַּת', translit: 'baṯ', ru: 'дочь', pos: 'сущ.', gender: 'ж.', plural: 'בָּנוֹת', chapter: 'Гл. 9', lessonId: 'm-1-4' },
+    { id: 'v_yad', heb: 'יָד', translit: 'yāḏ', ru: 'рука', pos: 'сущ.', gender: 'ж.', plural: 'יָדַיִם', chapter: 'Гл. 9', lessonId: 'm-1-4', note: 'Женский род без окончания; дв. ч. יָדַיִם' },
+    { id: 'v_ayin', heb: 'עַיִן', translit: 'ʿayin', ru: 'глаз; источник', pos: 'сущ.', gender: 'ж.', plural: 'עֵינַיִם', chapter: 'Гл. 9', lessonId: 'm-1-4' },
+    { id: 'v_tov', heb: 'טוֹב', translit: 'ṭôḇ', ru: 'добрый, хороший', pos: 'прил.', chapter: 'Гл. 10', lessonId: 'm-1-4', note: 'Ж. р. טוֹבָה, мн. м. טוֹבִים, мн. ж. טוֹבוֹת' },
+    { id: 'v_gadol', heb: 'גָּדוֹל', translit: 'gāḏôl', ru: 'великий, большой', pos: 'прил.', chapter: 'Гл. 10', lessonId: 'm-1-4' },
+    { id: 'v_qaton', heb: 'קָטֹן', translit: 'qāṭōn', ru: 'малый, младший', pos: 'прил.', chapter: 'Гл. 10', lessonId: 'm-1-4', note: 'Ж. р. קְטַנָּה (с дагешем в נ)' },
+    { id: 'v_ra', heb: 'רַע', translit: 'raʿ', ru: 'злой, дурной, плохой', pos: 'прил.', chapter: 'Гл. 10', lessonId: 'm-1-4', note: 'Ж. р. רָעָה' },
+    { id: 'v_tzaddiq', heb: 'צַדִּיק', translit: 'ṣaddîq', ru: 'праведный', pos: 'прил.', chapter: 'Гл. 10', lessonId: 'm-1-4' },
+    { id: 'v_rasha', heb: 'רָשָׁע', translit: 'rāšāʿ', ru: 'нечестивый', pos: 'прил.', chapter: 'Гл. 10', lessonId: 'm-1-4' },
+    { id: 'v_kadosh', heb: 'קָדוֹשׁ', translit: 'qāḏôš', ru: 'святой', pos: 'прил.', chapter: 'Гл. 10', lessonId: 'm-1-4' },
+    { id: 'v_chazak', heb: 'חָזָק', translit: 'ḥāzāq', ru: 'сильный, крепкий', pos: 'прил.', chapter: 'Гл. 10', lessonId: 'm-1-4' },
+    { id: 'v_yashar', heb: 'יָשָׁר', translit: 'yāšār', ru: 'прямой, правый, честный', pos: 'прил.', chapter: 'Гл. 10', lessonId: 'm-1-4' },
+    { id: 'v_kol', heb: 'כֹּל', translit: 'kōl', ru: 'весь, вся, все, каждый', pos: 'сущ./опред.', chapter: 'Гл. 10', lessonId: 'm-1-4', note: 'С маккефом: כָּל־ (читается "kol-")' },
+
+    // Урок 1.5 Смихут и указательные местоимения (Гл. 10–11)
+    { id: 'v_ze', heb: 'זֶה', translit: 'zeh', ru: 'этот (м. р. ед.)', pos: 'указ. мест.', chapter: 'Гл. 10', lessonId: 'm-1-5' },
+    { id: 'v_zot', heb: 'זֹאת', translit: 'zōʾṯ', ru: 'эта (ж. р. ед.)', pos: 'указ. мест.', chapter: 'Гл. 10', lessonId: 'm-1-5' },
+    { id: 'v_elle', heb: 'אֵלֶּה', translit: 'ʾēlleh', ru: 'эти (мн. ч.)', pos: 'указ. мест.', chapter: 'Гл. 10', lessonId: 'm-1-5' },
+    { id: 'v_eved', heb: 'עֶבֶד', translit: 'ʿeḇeḏ', ru: 'раб, слуга', pos: 'сущ.', gender: 'м.', plural: 'עֲבָדִים', chapter: 'Гл. 11', lessonId: 'm-1-5' },
+    { id: 'v_lev', heb: 'לֵב', translit: 'lēḇ', ru: 'сердце, разум, воля', pos: 'сущ.', gender: 'м.', plural: 'לִבּוֹת', chapter: 'Гл. 11', lessonId: 'm-1-5', note: 'Также форма לֵבָב' },
+    { id: 'v_nefesh', heb: 'נֶפֶשׁ', translit: 'nep̄eš', ru: 'душа, жизнь, личность', pos: 'сущ.', gender: 'ж.', plural: 'נְפָשׁוֹת', chapter: 'Гл. 11', lessonId: 'm-1-5' },
+    { id: 'v_shem', heb: 'שֵׁם', translit: 'šēm', ru: 'имя, репутация', pos: 'сущ.', gender: 'м.', plural: 'שֵׁמוֹת', chapter: 'Гл. 11', lessonId: 'm-1-5' },
+    { id: 'v_shamayim', heb: 'שָׁמַיִם', translit: 'šāmayim', ru: 'небо, небеса', pos: 'сущ.', gender: 'м.', chapter: 'Гл. 11', lessonId: 'm-1-5', note: 'Только во мн./парной форме; сопряж. שְׁמֵי' },
+    { id: 'v_mayim', heb: 'מַיִם', translit: 'mayim', ru: 'вода, воды', pos: 'сущ.', gender: 'м.', chapter: 'Гл. 11', lessonId: 'm-1-5', note: 'Сопряж. מֵי / מֵימֵי' },
+    { id: 'v_panim', heb: 'פָּנִים', translit: 'pānîm', ru: 'лицо, поверхность', pos: 'сущ.', gender: 'м./ж.', chapter: 'Гл. 11', lessonId: 'm-1-5', note: 'לִפְנֵי — перед, пред лицом' },
+
+    // Урок 1.6 Личные местоимения, אֵת, направительное הָ (Гл. 12)
+    { id: 'v_ani', heb: 'אֲנִי', translit: 'ʾănî', ru: 'я', pos: 'личн. мест.', chapter: 'Гл. 12', lessonId: 'm-1-6', note: 'Синоним: אָנֹכִי' },
+    { id: 'v_atta', heb: 'אַתָּה', translit: 'ʾattâ', ru: 'ты (м. р.)', pos: 'личн. мест.', chapter: 'Гл. 12', lessonId: 'm-1-6' },
+    { id: 'v_att', heb: 'אַתְּ', translit: 'ʾatt', ru: 'ты (ж. р.)', pos: 'личн. мест.', chapter: 'Гл. 12', lessonId: 'm-1-6' },
+    { id: 'v_hu', heb: 'הוּא', translit: 'hûʾ', ru: 'он / тот', pos: 'личн. мест.', chapter: 'Гл. 12', lessonId: 'm-1-6' },
+    { id: 'v_hi', heb: 'הִיא', translit: 'hîʾ', ru: 'она / та', pos: 'личн. мест.', chapter: 'Гл. 12', lessonId: 'm-1-6' },
+    { id: 'v_anachnu', heb: 'אֲנַחְנוּ', translit: 'ʾănaḥnû', ru: 'мы', pos: 'личн. мест.', chapter: 'Гл. 12', lessonId: 'm-1-6' },
+    { id: 'v_attem', heb: 'אַתֶּם', translit: 'ʾattem', ru: 'вы (м. р.)', pos: 'личн. мест.', chapter: 'Гл. 12', lessonId: 'm-1-6' },
+    { id: 'v_hem', heb: 'הֵם', translit: 'hēm', ru: 'они (м. р.) / те', pos: 'личн. мест.', chapter: 'Гл. 12', lessonId: 'm-1-6', note: 'Полная форма: הֵמָּה' },
+    { id: 'v_hen', heb: 'הֵן', translit: 'hēn', ru: 'они (ж. р.) / те', pos: 'личн. мест.', chapter: 'Гл. 12', lessonId: 'm-1-6', note: 'Также הֵנָּה («вот!» или «они» ж. р.)' },
+    { id: 'v_et_dom', heb: 'אֵת / אֶת־', translit: 'ʾēṯ', ru: '(маркер прямого дополнения)', pos: 'частица', chapter: 'Гл. 12', lessonId: 'm-1-6', mnemonic: 'С суффиксом אֹתוֹ, אֹתָם — дОпОлнение (буква О)' },
+    { id: 'v_et_with', heb: 'אֵת (אִתְּ־)', translit: 'ʾēṯ / ʾitt-', ru: 'с (кем-либо)', pos: 'предлог', chapter: 'Гл. 12', lessonId: 'm-1-6', mnemonic: 'С суффиксом אִתּוֹ, אִתָּם — с нИмИ (буква И)' },
+    { id: 'v_sham', heb: 'שָׁם', translit: 'šām', ru: 'там', pos: 'наречие', chapter: 'Гл. 12', lessonId: 'm-1-6', note: 'שָׁמָּה — туда (с направ. -הָ)' },
+
+    // Блок 2 — Правильный глагол (Гл. 13–18)
+    { id: 'v_shamar', heb: 'שָׁמַר', translit: 'šāmar', ru: 'хранить, соблюдать, сторожить', pos: 'глагол', chapter: 'Гл. 13', lessonId: 'm-2-1', root: 'שׁמר' },
+    { id: 'v_qatal', heb: 'קָטַל', translit: 'qāṭal', ru: 'убивать (парадигм. глагол)', pos: 'глагол', chapter: 'Гл. 13', lessonId: 'm-2-1', root: 'קטל' },
+    { id: 'v_katav', heb: 'כָּתַב', translit: 'kāṯaḇ', ru: 'писать', pos: 'глагол', chapter: 'Гл. 13', lessonId: 'm-2-1', root: 'כתב' },
+    { id: 'v_zachar', heb: 'זָכַר', translit: 'zāḵar', ru: 'помнить', pos: 'глагол', chapter: 'Гл. 13', lessonId: 'm-2-1', root: 'זכר' },
+    { id: 'v_malach', heb: 'מָלַךְ', translit: 'mālaḵ', ru: 'царствовать, стать царём', pos: 'глагол', chapter: 'Гл. 13', lessonId: 'm-2-1', root: 'מלך' },
+    { id: 'v_pachad', heb: 'פָּקַד', translit: 'pāqaḏ', ru: 'посещать, пересчитывать, назначать', pos: 'глагол', chapter: 'Гл. 13', lessonId: 'm-2-1', root: 'פקד' },
+    { id: 'v_shafat', heb: 'שָׁפַט', translit: 'šāp̄aṭ', ru: 'судить, править', pos: 'глагол', chapter: 'Гл. 13', lessonId: 'm-2-1', root: 'שׁפט' },
+    { id: 'v_yesh', heb: 'יֵשׁ', translit: 'yēš', ru: 'есть, имеется', pos: 'частица', chapter: 'Гл. 14', lessonId: 'm-2-2' },
+    { id: 'v_ein', heb: 'אֵין / אַיִן', translit: 'ʾên / ʾayin', ru: 'нет, не имеется', pos: 'частица', chapter: 'Гл. 14', lessonId: 'm-2-2' },
+    { id: 'v_echad', heb: 'אֶחָד', translit: 'ʾeḥāḏ', ru: 'один (ж. р. אַחַת)', pos: 'числ.', chapter: 'Гл. 14', lessonId: 'm-2-2' },
+    { id: 'v_shnayim', heb: 'שְׁנַיִם', translit: 'šənayim', ru: 'два (ж. р. שְׁתַּיִם)', pos: 'числ.', chapter: 'Гл. 14', lessonId: 'm-2-2' },
+    { id: 'v_shalosh', heb: 'שָׁלֹשׁ', translit: 'šālōš', ru: 'три (с ж. р.; с м. р. שְׁלֹשָׁה)', pos: 'числ.', chapter: 'Гл. 14', lessonId: 'm-2-2', note: 'Обратное согласование родов для чисел 3–10!' },
+    { id: 'v_lo', heb: 'לֹא', translit: 'lōʾ', ru: 'не (категорическое/постоянное отрицание)', pos: 'отриц.', chapter: 'Гл. 15', lessonId: 'm-2-3' },
+    { id: 'v_al_neg', heb: 'אַל־', translit: 'ʾal', ru: 'не (непосредственный запрет с юссивом)', pos: 'отриц.', chapter: 'Гл. 15', lessonId: 'm-2-3' },
+    { id: 'v_na', heb: 'נָא', translit: 'nāʾ', ru: 'пожалуйста, же (частица вежливой просьбы)', pos: 'частица', chapter: 'Гл. 15', lessonId: 'm-2-3' },
+    { id: 'v_amar', heb: 'אָמַר', translit: 'ʾāmar', ru: 'говорить, сказать', pos: 'глагол', chapter: 'Гл. 15', lessonId: 'm-2-3', root: 'אמר' },
+    { id: 'v_karat', heb: 'כָּרַת', translit: 'kāraṯ', ru: 'отрезать, заключать (завет)', pos: 'глагол', chapter: 'Гл. 16', lessonId: 'm-2-4', root: 'כרת', note: 'כָּרַת בְּרִית — «заключить завет»' },
+    { id: 'v_shachav', heb: 'שָׁכַב', translit: 'šāḵaḇ', ru: 'лежать, ложиться', pos: 'глагол', chapter: 'Гл. 17', lessonId: 'm-2-4', root: 'שׁכב' },
+    { id: 'v_darash', heb: 'דָּרַשׁ', translit: 'dāraš', ru: 'искать, спрашивать, требовать', pos: 'глагол', chapter: 'Гл. 17', lessonId: 'm-2-4', root: 'דרשׁ' },
+    { id: 'v_hinneh', heb: 'הִנֵּה', translit: 'hinnēh', ru: 'вот! взгляни!', pos: 'частица', chapter: 'Гл. 17', lessonId: 'm-2-4', note: 'В синтаксисе часто вводит будущее действие с причастием' },
+
+    // Блок 3 — Породы, стативные, слабые глаголы (Гл. 19–28)
+    { id: 'v_kaved', heb: 'כָּבֵד', translit: 'kāḇēḏ', ru: 'быть тяжёлым, почитаемым', pos: 'глагол стат.', chapter: 'Гл. 19', lessonId: 'm-3-1', root: 'כבד', note: 'В пиеле: «почитать, прославлять»' },
+    { id: 'v_shavat', heb: 'שָׁבַת', translit: 'šāḇaṯ', ru: 'прекращать, покоиться', pos: 'глагол', chapter: 'Гл. 19', lessonId: 'm-3-1', root: 'שׁבת' },
+    { id: 'v_nilcham', heb: 'נִלְחַם', translit: 'nilḥam', ru: 'воевать, сражаться (Нифаль)', pos: 'глагол', chapter: 'Гл. 20', lessonId: 'm-3-1', root: 'לחם' },
+    { id: 'v_nishba', heb: 'נִשְׁבַּע', translit: 'nišbaʿ', ru: 'клясться (Нифаль)', pos: 'глагол', chapter: 'Гл. 20', lessonId: 'm-3-1', root: 'שׁבע' },
+    { id: 'v_dibber', heb: 'דִּבֶּר', translit: 'dibbēr', ru: 'говорить (Пиель)', pos: 'глагол', chapter: 'Гл. 21', lessonId: 'm-3-2', root: 'דבר' },
+    { id: 'v_bikkesh', heb: 'בִּקֵּשׁ', translit: 'biqqēš', ru: 'искать, просить (Пиель)', pos: 'глагол', chapter: 'Гл. 21', lessonId: 'm-3-2', root: 'בקשׁ' },
+    { id: 'v_hishmid', heb: 'הִשְׁמִיד', translit: 'hišmîḏ', ru: 'истреблять, губить (Хифиль)', pos: 'глагол', chapter: 'Гл. 22', lessonId: 'm-3-2', root: 'שׁמד' },
+    { id: 'v_hishlich', heb: 'הִשְׁלִיךְ', translit: 'hišlîḵ', ru: 'бросать, швырять (Хифиль)', pos: 'глагол', chapter: 'Гл. 22', lessonId: 'm-3-2', root: 'שׁלך' },
+    { id: 'v_hitpallel', heb: 'הִתְפַּלֵּל', translit: 'hiṯpallēl', ru: 'молиться (Хитпаель)', pos: 'глагол', chapter: 'Гл. 23', lessonId: 'm-3-2', root: 'פלל' },
+    { id: 'v_histatter', heb: 'הִסְתַּתֵּר', translit: 'histattēr', ru: 'скрываться (Хитпаель, метатеза)', pos: 'глагол', chapter: 'Гл. 23', lessonId: 'm-3-2', root: 'סתר', note: 'ת поменялась местами со свистящей ס!' },
+    { id: 'v_halach', heb: 'הָלַךְ', translit: 'hālaḵ', ru: 'идти, ходить', pos: 'глагол', chapter: 'Гл. 26', lessonId: 'm-3-3', root: 'הלך', note: 'В имперфекте и императиве ведёт себя как I-ו: יֵלֵךְ, לֵךְ!' },
+    { id: 'v_yashav', heb: 'יָשַׁב', translit: 'yāšaḇ', ru: 'сидеть, жить, обитать', pos: 'глагол', chapter: 'Гл. 26', lessonId: 'm-3-3', root: 'ישׁב', note: 'Истинно I-ו: имперфект יֵשֵׁב, хифиль הוֹשִׁיב' },
+    { id: 'v_yada', heb: 'יָדַע', translit: 'yāḏaʿ', ru: 'знать, познавать', pos: 'глагол', chapter: 'Гл. 26', lessonId: 'm-3-3', root: 'ידע', note: 'I-ו + III-ע: יֵדַע, хифиль הוֹדִיעַ' },
+    { id: 'v_yatza', heb: 'יָצָא', translit: 'yāṣāʾ', ru: 'выходить', pos: 'глагол', chapter: 'Гл. 26', lessonId: 'm-3-3', root: 'יצא', note: 'Импф. יֵצֵא, хифиль הוֹצִיא («вывел»)' },
+    { id: 'v_natan', heb: 'נָתַן', translit: 'nāṯan', ru: 'давать, класть, ставить', pos: 'глагол', chapter: 'Гл. 26', lessonId: 'm-3-3', root: 'נתן', note: 'I-נ и III-נ: оба נ ассимилируются! יִתֵּן, נָתַתִּי, לָתֵת' },
+    { id: 'v_lakach', heb: 'לָקַח', translit: 'lāqaḥ', ru: 'брать, взять', pos: 'глагол', chapter: 'Гл. 26', lessonId: 'm-3-3', root: 'לקח', note: 'ל ведёт себя как נ (ассимилируется): יִקַּח, קַח' },
+    { id: 'v_bo', heb: 'בּוֹא', translit: 'bôʾ', ru: 'входить, приходить', pos: 'глагол', chapter: 'Гл. 27', lessonId: 'm-3-3', root: 'בוא', note: 'Пустой глагол (II-ו): перф. בָּא, импф. יָבוֹא, хифиль הֵבִיא («принёс»)' },
+    { id: 'v_qum', heb: 'קוּם', translit: 'qûm', ru: 'вставать, подниматься', pos: 'глагол', chapter: 'Гл. 27', lessonId: 'm-3-3', root: 'קום', note: 'Пустой глагол: перф. קָם, импф. יָקוּם, хифиль הֵקִים' },
+    { id: 'v_shuv', heb: 'שׁוּב', translit: 'šûḇ', ru: 'возвращаться, каяться', pos: 'глагол', chapter: 'Гл. 27', lessonId: 'm-3-3', root: 'שׁוב', note: 'Хифиль הֵשִׁיב («вернул»); часто в глагольном гендиадисе = «снова»' },
+    { id: 'v_asa', heb: 'עָשָׂה', translit: 'ʿāśâ', ru: 'делать, творить', pos: 'глагол', chapter: 'Гл. 28', lessonId: 'm-3-3', root: 'עשׂה', note: 'III-ה: в wayyiqtol усекается в וַיַּעַשׂ!' },
+    { id: 'v_haya', heb: 'הָיָה', translit: 'hāyâ', ru: 'быть, становиться, случаться', pos: 'глагол', chapter: 'Гл. 28', lessonId: 'm-3-3', root: 'היה', note: 'Усечённый wayyiqtol: וַיְהִי («и было»)' },
+    { id: 'v_raa', heb: 'רָאָה', translit: 'rāʾâ', ru: 'видеть', pos: 'глагол', chapter: 'Гл. 28', lessonId: 'm-3-3', root: 'ראה', note: 'Усечённый wayyiqtol: וַיַּרְא («и увидел»)' },
+    { id: 'v_bana', heb: 'בָּנָה', translit: 'bānâ', ru: 'строить', pos: 'глагол', chapter: 'Гл. 28', lessonId: 'm-3-3', root: 'בנה', note: 'III-ה: перф. 3 ж. ед. בָּנְתָה, инф. сопр. לִבְנוֹת' },
+    { id: 'v_bara', heb: 'בָּרָא', translit: 'bārāʾ', ru: 'творить, создавать (из ничего)', pos: 'глагол', chapter: 'Гл. 28', lessonId: 'm-3-3', root: 'ברא', note: 'III-א: алеф не произносится в конце, камес перед ним удлиняется' },
+    { id: 'v_matza', heb: 'מָצָא', translit: 'māṣāʾ', ru: 'находить', pos: 'глагол', chapter: 'Гл. 28', lessonId: 'm-3-3', root: 'מצא' },
+    { id: 'v_qara', heb: 'קָרָא', translit: 'qārāʾ', ru: 'звать, кричать, читать, называть', pos: 'глагол', chapter: 'Гл. 28', lessonId: 'm-3-3', root: 'קרא' },
+    { id: 'v_shama', heb: 'שָׁמַע', translit: 'šāmaʿ', ru: 'слушать, слышать, слушаться', pos: 'глагол', chapter: 'Гл. 25', lessonId: 'm-3-3', root: 'שׁמע', note: 'III-гортанная: импф. יִשְׁמַע' },
+    { id: 'v_shalach', heb: 'שָׁלַח', translit: 'šālaḥ', ru: 'посылать, протягивать', pos: 'глагол', chapter: 'Гл. 25', lessonId: 'm-3-3', root: 'שׁלח' },
+    { id: 'v_ahav', heb: 'אָהַב', translit: 'ʾāhaḇ', ru: 'любить', pos: 'глагол', chapter: 'Гл. 25', lessonId: 'm-3-3', root: 'אהב' },
+    { id: 'v_yasaf', heb: 'יָסַף', translit: 'yāsap̄', ru: 'добавлять, продолжать', pos: 'глагол', chapter: 'Синт. 31', lessonId: 's-4-5', root: 'יסף', note: 'В гендиадисе: «снова, больше не»' },
+    { id: 'v_terem', heb: 'טֶרֶם', translit: 'ṭerem', ru: 'ещё не, прежде чем', pos: 'наречие', chapter: 'Синт. 23', lessonId: 's-4-4', note: 'После טֶרֶם и אָז йиктоль означает относительное прошедшее время!' },
+    { id: 'v_hishkim', heb: 'הִשְׁכִּים', translit: 'hiškîm', ru: 'вставать рано утром (Хифиль)', pos: 'глагол', chapter: 'Синт. 31', lessonId: 's-4-5', root: 'שׁכם', note: 'В гендиадисе = «рано утром / усердно»' }
+  ];
+})(window);

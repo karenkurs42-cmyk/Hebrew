@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>עִבְרִית — Древнееврейский с нуля до синтаксиса</title>
+  <meta name="description" content="Бесплатное интерактивное веб-приложение для изучения древнееврейского языка с нуля (морфология Бэррика–Бузеница и синтаксис Прокопенко)." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Serif+Hebrew:wght@400;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <button class="brand" id="nav-brand" type="button" title="На главную">
+          <span class="brand-heb" dir="rtl" lang="he">עִבְרִית</span>
+          <span class="brand-text">
+            <strong>Древнееврейский</strong>
+            <small>от чтения к синтаксису</small>
+          </span>
+        </button>
+
+        <nav class="main-nav" aria-label="Разделы приложения">
+          <button class="nav-btn active" data-view="course" type="button">Уроки</button>
+          <button class="nav-btn" data-view="vocab" type="button">Словарь &amp; SRS</button>
+          <button class="nav-btn" data-view="labs" type="button">Тренажеры</button>
+          <button class="nav-btn" data-view="cheatsheet" type="button">Шпаргалки</button>
+        </nav>
+
+        <div class="topbar-actions">
+          <label class="mode-toggle" title="По умолчанию уроки открываются по очереди. Включите свободный режим, если готовитесь к экзамену выборочно.">
+            <input type="checkbox" id="toggle-free-mode" />
+            <span class="mode-toggle-slider"></span>
+            <span class="mode-toggle-label">Все темы открыты</span>
+          </label>
+          <button class="icon-btn" id="btn-backup" type="button" title="Сохранить или перенести прогресс">Прогресс</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="main-content" id="app-root">
+      <!-- Dynamic view rendered by js/app.js -->
+    </main>
+
+    <footer class="app-footer">
+      <div class="footer-inner">
+        <span>Основано на учебниках: Бэррик–Бузениц–Прокопенко (2020) и А. Прокопенко «Обзор синтаксиса» (2024).</span>
+        <span>Работает бесплатно и офлайн: прогресс хранится в вашем браузере.</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Modal for backup / progress export-import -->
+  <div class="modal-backdrop hidden" id="progress-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="modal-title">Ваш прогресс и перенос данных</h2>
+        <button class="close-btn" id="btn-close-modal" type="button" aria-label="Закрыть">&times;</button>
+      </div>
+      <div class="modal-body" id="modal-body-content"></div>
+    </div>
+  </div>
+
+  <script defer src="js/data/vocab.js"></script>
+  <script defer src="js/data/lessons-morph.js"></script>
+  <script defer src="js/data/lessons-syntax.js"></script>
+  <script defer src="js/data/drills.js"></script>
+  <script defer src="js/srs.js"></script>
+  <script defer src="js/app.js"></script>
+</body>
+</html>
