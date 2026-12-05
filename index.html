@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Serif+Hebrew:wght@400;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="css/styles.css?v=4" />
   <script>
     try {
       var saved = JSON.parse(localStorage.getItem('ivrit_exam_app_v1') || 'null');
@@ -43,7 +43,7 @@
             <span class="mode-toggle-slider"></span>
             <span class="mode-toggle-label">Все темы открыты</span>
           </label>
-          <button class="icon-btn" id="btn-theme" type="button" title="Переключить дневную / ночную тему">🌙 Ночь</button>
+          <button class="icon-btn" id="btn-theme" data-action="toggle-theme" type="button" title="Переключить дневную / ночную тему">🌙 Ночь</button>
           <button class="icon-btn" id="btn-backup" type="button" title="Сохранить или перенести прогресс">Прогресс</button>
         </div>
       </div>
@@ -72,11 +72,11 @@
     </div>
   </div>
 
-  <script defer src="js/data/vocab.js"></script>
-  <script defer src="js/data/lessons-morph.js"></script>
-  <script defer src="js/data/lessons-syntax.js"></script>
-  <script defer src="js/data/drills.js"></script>
-  <script defer src="js/srs.js"></script>
-  <script defer src="js/app.js"></script>
+  <script defer src="js/data/vocab.js?v=4"></script>
+  <script defer src="js/data/lessons-morph.js?v=4"></script>
+  <script defer src="js/data/lessons-syntax.js?v=4"></script>
+  <script defer src="js/data/drills.js?v=4"></script>
+  <script defer src="js/srs.js?v=4"></script>
+  <script defer src="js/app.js?v=4"></script>
 </body>
 </html>

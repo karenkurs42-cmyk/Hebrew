@@ -1194,15 +1194,6 @@
       });
     }
 
-    var btnTheme = document.getElementById('btn-theme');
-    if (btnTheme) {
-      btnTheme.addEventListener('click', function () {
-        var next = App.Storage.getTheme() === 'dark' ? 'light' : 'dark';
-        App.Storage.setTheme(next);
-        syncNavUI();
-      });
-    }
-
     var btnBackup = document.getElementById('btn-backup');
     if (btnBackup) btnBackup.addEventListener('click', openProgressModal);
 
@@ -1221,7 +1212,11 @@
       if (!target) return;
       var action = target.getAttribute('data-action');
 
-      if (action === 'goto-view') {
+      if (action === 'toggle-theme') {
+        var nextTheme = App.Storage.getTheme() === 'dark' ? 'light' : 'dark';
+        App.Storage.setTheme(nextTheme);
+        syncNavUI();
+      } else if (action === 'goto-view') {
         ui.view = target.getAttribute('data-view');
         render();
       } else if (action === 'open-lesson') {
