@@ -9,6 +9,7 @@
     return {
       version: 1,
       freeMode: false,
+      studyMode: 'chunked', // 'chunked' (порционно) | 'full' (вся тема сразу)
       lessons: {}, // { [lessonId]: { step: 0..3, completed: bool, quizScore: number, quizTotal: number, lastAt: number } }
       srs: {},     // { [wordId]: { reps, intervalDays, ease, dueAt, lapses, lastRatedAt } }
       streak: { days: 0, lastDay: null }
@@ -23,6 +24,7 @@
         return {
           version: 1,
           freeMode: Boolean(obj.freeMode),
+          studyMode: obj.studyMode === 'full' ? 'full' : 'chunked',
           lessons: obj.lessons && typeof obj.lessons === 'object' ? obj.lessons : def.lessons,
           srs: obj.srs && typeof obj.srs === 'object' ? obj.srs : def.srs,
           streak: obj.streak && typeof obj.streak === 'object' ? obj.streak : def.streak
@@ -67,6 +69,17 @@
     setFreeMode: function (flag) {
       var st = this.load();
       st.freeMode = Boolean(flag);
+      this.save();
+    },
+
+    getStudyMode: function () {
+      var st = this.load();
+      return st.studyMode === 'full' ? 'full' : 'chunked';
+    },
+
+    setStudyMode: function (mode) {
+      var st = this.load();
+      st.studyMode = mode === 'full' ? 'full' : 'chunked';
       this.save();
     },
 

@@ -26,6 +26,8 @@
     view: 'course', // 'course' | 'vocab' | 'labs' | 'cheatsheet'
     activeLessonId: null,
     lessonStep: 0, // 0..3
+    chunkIndex: 0, // порция внутри текущего шага в режиме 'chunked'
+    showTranslit: false,
     practiceAnswers: {}, // { [lessonId]: { [qIdx]: { selected, showHint } } }
     quizAnswers: {},     // { [lessonId]: { [qIdx]: selected } }
     quizSubmitted: {},   // { [lessonId]: { score, total, passed } }
@@ -81,6 +83,21 @@
   // ===========================================================================
   // COURSE & LESSON VIEWS
   // ===========================================================================
+  function renderStudyModeBar() {
+    var studyMode = App.Storage.getStudyMode();
+    var html = '<div class="study-mode-bar">';
+    html += '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:0.65rem">';
+    html += '<span style="font-size:0.84rem;font-weight:700;color:var(--ink-muted)">Формат уроков:</span>';
+    html += '<div class="mode-switch">';
+    html += '<button class="mode-switch-btn ' + (studyMode === 'chunked' ? 'active' : '') + '" data-action="set-study-mode" data-mode="chunked">Порционно (по 1 карточке)</button>';
+    html += '<button class="mode-switch-btn ' + (studyMode === 'full' ? 'active' : '') + '" data-action="set-study-mode" data-mode="full">Вся тема сразу</button>';
+    html += '</div>';
+    html += '</div>';
+    html += '<label class="toggle-pill"><input type="checkbox" id="toggle-lesson-translit" ' + (ui.showTranslit ? 'checked' : '') + '> Латинская транслитерация</label>';
+    html += '</div>';
+    return html;
+  }
+
   function renderCourseHome() {
     var stats = App.SRS.getStats();
     var pct = stats.totalLessons ? Math.round((stats.completedLessons / stats.totalLessons) * 100) : 0;
@@ -100,8 +117,9 @@
     html += '<button class="btn" data-action="goto-view" data-view="vocab">Повторить слова (' + stats.dueWords + ' к повтору)</button>';
     html += '<button class="btn" data-action="goto-view" data-view="labs">Тренажёры</button>';
     html += '</div>';
+    html += '<div style="margin-top:0.8rem">' + renderStudyModeBar() + '</div>';
     if (freeMode) {
-      html += '<div style="margin-top:0.55rem;font-size:0.82rem;color:var(--success);font-weight:600">Режим «Все темы открыты» активен — можно проходить любой урок выборочно.</div>';
+      html += '<div style="margin-top:0.35rem;font-size:0.82rem;color:var(--success);font-weight:600">Режим «Все темы открыты» активен — можно проходить любой урок выборочно.</div>';
     }
     html += '</div>';
 
@@ -165,9 +183,149 @@
     return html;
   }
 
+  function renderCalloutHtml(callout) {
+    if (!callout) return '';
+    var cCls = callout.type === 'info' ? 'callout callout-info' : (callout.type === 'tip' ? 'callout callout-tip' : 'callout');
+    return '<div class="' + cCls + '">' + callout.text + '</div>';
+  }
+
+  function splitListElement(listEl, maxItems) {
+    var tag = listEl.tagName.toLowerCase();
+    var items = [];
+    for (var i = 0; i < listEl.children.length; i++) {
+      if (listEl.children[i].tagName === 'LI') {
+        items.push(listEl.children[i].outerHTML);
+      }
+    }
+    if (items.length <= maxItems) return [listEl.outerHTML];
+    var slices = [];
+    var baseStart = parseInt(listEl.getAttribute('start') || '1', 10) || 1;
+    for (var j = 0; j < items.length; j += maxItems) {
+      var slice = items.slice(j, j + maxItems).join('');
+      var attr = tag === 'ol' && j > 0 ? ' start="' + (baseStart + j) + '"' : '';
+      slices.push('<' + tag + attr + '>' + slice + '</' + tag + '>');
+    }
+    return slices;
+  }
+
+  /**
+   * Разбивает теорию урока на небольшие спокойные микро-порции (1 мысль / 1 короткий блок).
+   */
+  function buildTheoryChunks(lesson) {
+    var chunks = [];
+    if (lesson.objectives && lesson.objectives.length) {
+      var objHtml = '<p style="color:var(--ink-muted);margin-top:0">Идём небольшими шагами — без зазубривания, от простого к сложному:</p><ul>';
+      for (var i = 0; i < lesson.objectives.length; i++) {
+        objHtml += '<li>' + esc(lesson.objectives[i]) + '</li>';
+      }
+      objHtml += '</ul>';
+      chunks.push({ kicker: 'Старт урока · План', title: 'Что вы освоите за ~' + lesson.estMinutes + ' мин', bodyHtml: objHtml });
+    }
+
+    var cards = lesson.theoryCards || [];
+    var canParseDom = typeof document.createElement === 'function';
+
+    for (var c = 0; c < cards.length; c++) {
+      var tc = cards[c];
+      var subBlocks = [];
+
+      if (canParseDom) {
+        var box = document.createElement('div');
+        box.innerHTML = tc.bodyHtml;
+        if (box.children && box.children.length) {
+          var rawNodes = [];
+          for (var n = 0; n < box.children.length; n++) {
+            var ch = box.children[n];
+            var tName = ch.tagName ? ch.tagName.toLowerCase() : '';
+            if (tName === 'ul' || tName === 'ol') {
+              var sliced = splitListElement(ch, 3);
+              for (var sl = 0; sl < sliced.length; sl++) {
+                rawNodes.push({ html: sliced[sl], isHeavy: true, textLen: sliced[sl].length });
+              }
+            } else {
+              var txtLen = (ch.textContent || '').length;
+              var hasTable = tName === 'div' && ch.className && ch.className.indexOf('table-wrap') !== -1;
+              rawNodes.push({ html: ch.outerHTML, isHeavy: hasTable || txtLen > 240, textLen: txtLen, hasTable: hasTable });
+            }
+          }
+
+          // Группируем короткий вводный абзац со следующим блоком (например, таблицей или первой частью списка)
+          for (var r = 0; r < rawNodes.length; r++) {
+            var cur = rawNodes[r];
+            var next = r + 1 < rawNodes.length ? rawNodes[r + 1] : null;
+            if (!cur.isHeavy && cur.textLen <= 240 && next && (!next.hasTable || cur.textLen <= 190)) {
+              subBlocks.push({ html: cur.html + next.html, hasTable: Boolean(next.hasTable), len: cur.textLen + next.textLen });
+              r += 1;
+            } else {
+              subBlocks.push({ html: cur.html, hasTable: Boolean(cur.hasTable), len: cur.textLen });
+            }
+          }
+        }
+      }
+
+      if (!subBlocks.length) {
+        subBlocks.push({ html: tc.bodyHtml, hasTable: tc.bodyHtml.indexOf('table-wrap') !== -1, len: tc.bodyHtml.length });
+      }
+
+      for (var sb = 0; sb < subBlocks.length; sb++) {
+        var isLastOfCard = sb === subBlocks.length - 1;
+        var chunkObj = {
+          kicker: 'Раздел ' + (c + 1) + ' из ' + cards.length + (subBlocks.length > 1 ? ' · часть ' + (sb + 1) + '/' + subBlocks.length : ''),
+          title: tc.title,
+          bodyHtml: subBlocks[sb].html
+        };
+        if (isLastOfCard && tc.callout) {
+          if (!subBlocks[sb].hasTable && subBlocks[sb].len < 360) {
+            chunkObj.bodyHtml += renderCalloutHtml(tc.callout);
+          } else {
+            chunks.push(chunkObj);
+            chunks.push({
+              kicker: 'Подсказка / правило',
+              title: tc.title,
+              bodyHtml: renderCalloutHtml(tc.callout)
+            });
+            continue;
+          }
+        }
+        chunks.push(chunkObj);
+      }
+    }
+
+    return chunks;
+  }
+
+  function renderChunkFrame(total, currentIdx, labelPrefix, innerHtml, nextBtnHtml, prevActionHtml) {
+    var idx = Math.max(0, Math.min(total - 1, currentIdx));
+    var pct = Math.round(((idx + 1) / total) * 100);
+    var html = '<div class="chunk-wrap">';
+    html += '<div class="chunk-progress-head">';
+    html += '<span>' + esc(labelPrefix) + ': порция <strong>' + (idx + 1) + ' из ' + total + '</strong></span>';
+    html += '<span>' + pct + '% шага</span>';
+    html += '</div>';
+
+    html += '<div class="chunk-pips" aria-label="Порции">';
+    for (var i = 0; i < total; i++) {
+      var pCls = 'chunk-pip' + (i === idx ? ' active' : (i < idx ? ' done' : ''));
+      html += '<button class="' + pCls + '" title="Порция ' + (i + 1) + '" data-action="set-chunk" data-chunk="' + i + '"></button>';
+    }
+    html += '</div>';
+
+    html += '<article class="chunk-card">' + innerHtml + '</article>';
+
+    html += '<div class="chunk-nav">';
+    html += prevActionHtml || (idx > 0
+      ? '<button class="btn" data-action="prev-chunk">← Назад</button>'
+      : '<span></span>');
+    html += nextBtnHtml;
+    html += '</div>';
+    html += '</div>';
+    return html;
+  }
+
   function renderLessonView(lesson) {
     var ls = App.Storage.getLessonState(lesson.id);
     var step = ui.lessonStep;
+    var studyMode = App.Storage.getStudyMode();
     var stepNames = ['1. Объяснение', '2. Разбор примеров', '3. Практика', '4. Мини-экзамен'];
 
     var html = '';
@@ -191,20 +349,37 @@
     }
     html += '</div>';
 
+    // Переключатель режима подачи материала (Порционно vs Вся страница)
+    html += renderStudyModeBar();
+
     if (step === 0) {
-      html += renderLessonTheory(lesson);
+      html += renderLessonTheory(lesson, studyMode);
     } else if (step === 1) {
-      html += renderLessonExamples(lesson);
+      html += renderLessonExamples(lesson, studyMode);
     } else if (step === 2) {
-      html += renderLessonPractice(lesson);
+      html += renderLessonPractice(lesson, studyMode);
     } else {
-      html += renderLessonQuiz(lesson);
+      html += renderLessonQuiz(lesson, studyMode);
     }
 
     return html;
   }
 
-  function renderLessonTheory(lesson) {
+  function renderLessonTheory(lesson, studyMode) {
+    if (studyMode === 'chunked') {
+      var chunks = buildTheoryChunks(lesson);
+      var idx = Math.max(0, Math.min(chunks.length - 1, ui.chunkIndex));
+      ui.chunkIndex = idx;
+      var ch = chunks[idx];
+      var inner = '<div class="chunk-section-kicker">' + esc(ch.kicker) + '</div>';
+      inner += '<h3>' + esc(ch.title) + '</h3>';
+      inner += '<div>' + ch.bodyHtml + '</div>';
+      var nextBtn = idx < chunks.length - 1
+        ? '<button class="btn btn-primary" data-action="next-chunk">Понятно, дальше →</button>'
+        : '<button class="btn btn-primary" data-action="set-step" data-step="1">Перейти к примерам →</button>';
+      return renderChunkFrame(chunks.length, idx, 'Теория', inner, nextBtn);
+    }
+
     var html = '';
     if (lesson.objectives && lesson.objectives.length) {
       html += '<div class="card" style="margin-bottom:1rem;background:var(--surface-warm)">';
@@ -221,10 +396,7 @@
       html += '<article class="theory-card">';
       html += '<h3>' + esc(tc.title) + '</h3>';
       html += '<div>' + tc.bodyHtml + '</div>';
-      if (tc.callout) {
-        var cCls = tc.callout.type === 'info' ? 'callout callout-info' : (tc.callout.type === 'tip' ? 'callout callout-tip' : 'callout');
-        html += '<div class="' + cCls + '">' + tc.callout.text + '</div>';
-      }
+      html += renderCalloutHtml(tc.callout);
       html += '</article>';
     }
 
@@ -234,9 +406,8 @@
     return html;
   }
 
-  function renderLessonExamples(lesson) {
-    var html = '';
-    html += '<div class="legend-bar">';
+  function renderMorphemeLegend() {
+    var html = '<div class="legend-bar">';
     html += '<span class="legend-item role-root">Корень / основа</span>';
     html += '<span class="legend-item role-article">Артикль</span>';
     html += '<span class="legend-item role-prep">Предлог</span>';
@@ -246,48 +417,83 @@
     html += '<span class="legend-item role-suffix">Суффикс / окончание</span>';
     html += '<span class="legend-item role-marker">Частица / маркер</span>';
     html += '</div>';
+    return html;
+  }
 
-    var exs = lesson.examples || [];
-    for (var i = 0; i < exs.length; i++) {
-      var ex = exs[i];
-      html += '<div class="example-card">';
-      html += '<div class="example-top">';
-      html += '<div><div class="heb heb-lg" lang="he" dir="rtl">' + esc(ex.heb) + '</div>';
-      html += '<div class="translit">' + esc(ex.translit) + '</div></div>';
-      html += '<div style="text-align:right">';
-      html += '<div style="font-size:0.84rem;color:var(--ink-muted)">Букв.: <em>' + esc(ex.lit) + '</em></div>';
-      html += '<div style="font-weight:700;font-size:1rem">' + esc(ex.ru) + '</div>';
-      html += '</div></div>';
+  function renderExampleCard(ex) {
+    var html = '<div class="example-card">';
+    html += '<div class="example-top">';
+    html += '<div><div class="heb heb-lg" lang="he" dir="rtl">' + esc(ex.heb) + '</div>';
+    if (ui.showTranslit) {
+      html += '<div class="translit">' + esc(ex.translit) + '</div>';
+    }
+    html += '</div>';
+    html += '<div style="text-align:right">';
+    html += '<div style="font-size:0.84rem;color:var(--ink-muted)">Букв.: <em>' + esc(ex.lit) + '</em></div>';
+    html += '<div style="font-weight:700;font-size:1rem">' + esc(ex.ru) + '</div>';
+    html += '</div></div>';
 
-      if (ex.parts && ex.parts.length) {
-        html += '<div class="morpheme-row">';
-        for (var p = 0; p < ex.parts.length; p++) {
-          var part = ex.parts[p];
-          html += '<div class="morpheme-chip role-' + esc(part.role || 'root') + '">';
-          html += '<span class="m-heb" lang="he" dir="rtl">' + esc(part.text) + '</span>';
-          html += '<span class="m-lbl">' + esc(part.label) + '</span>';
-          html += '</div>';
-        }
+    if (ex.parts && ex.parts.length) {
+      html += '<div class="morpheme-row">';
+      for (var p = 0; p < ex.parts.length; p++) {
+        var part = ex.parts[p];
+        html += '<div class="morpheme-chip role-' + esc(part.role || 'root') + '">';
+        html += '<span class="m-heb" lang="he" dir="rtl">' + esc(part.text) + '</span>';
+        html += '<span class="m-lbl">' + esc(part.label) + '</span>';
         html += '</div>';
-      }
-      if (ex.note) {
-        html += '<div style="font-size:0.88rem;color:var(--ink-muted)">' + esc(ex.note) + '</div>';
       }
       html += '</div>';
     }
+    if (ex.note) {
+      html += '<div style="font-size:0.88rem;color:var(--ink-muted)">' + esc(ex.note) + '</div>';
+    }
+    html += '</div>';
+    return html;
+  }
 
+  function renderLessonVocabBlock(lessonWords, collapsible) {
+    if (!lessonWords.length) return '';
+    var tableHtml = '<div class="table-wrap"><table class="grammar-table"><thead><tr><th>Слово</th>' +
+      (ui.showTranslit ? '<th>Транслит.</th>' : '') +
+      '<th>Перевод</th><th>Примечание</th></tr></thead><tbody>';
+    for (var w = 0; w < lessonWords.length; w++) {
+      var wd = lessonWords[w];
+      tableHtml += '<tr><td class="heb-cell">' + esc(wd.heb) + '</td>';
+      if (ui.showTranslit) tableHtml += '<td class="translit">' + esc(wd.translit) + '</td>';
+      tableHtml += '<td><strong>' + esc(wd.ru) + '</strong> <small>(' + esc(wd.pos) + (wd.gender ? ' ' + esc(wd.gender) : '') + ')</small></td>';
+      tableHtml += '<td style="font-size:0.84rem;color:var(--ink-muted)">' + esc(wd.mnemonic || wd.note || '') + '</td></tr>';
+    }
+    tableHtml += '</tbody></table></div>';
+
+    if (collapsible) {
+      return '<details class="vocab-collapse"><summary>Ключевые слова этого урока (' + lessonWords.length + ') — нажмите, чтобы открыть</summary><div style="margin-top:0.75rem">' + tableHtml + '</div></details>';
+    }
+    return '<div class="card" style="margin-top:1rem"><h3 style="margin-top:0">Ключевые слова этого урока (' + lessonWords.length + ')</h3>' + tableHtml + '</div>';
+  }
+
+  function renderLessonExamples(lesson, studyMode) {
+    var exs = lesson.examples || [];
     var lessonWords = (App.VOCAB || []).filter(function (w) { return w.lessonId === lesson.id; });
-    if (lessonWords.length) {
-      html += '<div class="card" style="margin-top:1rem">';
-      html += '<h3 style="margin-top:0">Ключевые слова этого урока (' + lessonWords.length + ')</h3>';
-      html += '<div class="table-wrap"><table class="grammar-table"><thead><tr><th>Слово</th><th>Транслит.</th><th>Перевод</th><th>Примечание</th></tr></thead><tbody>';
-      for (var w = 0; w < lessonWords.length; w++) {
-        var wd = lessonWords[w];
-        html += '<tr><td class="heb-cell">' + esc(wd.heb) + '</td><td class="translit">' + esc(wd.translit) + '</td><td><strong>' + esc(wd.ru) + '</strong> <small>(' + esc(wd.pos) + (wd.gender ? ' ' + esc(wd.gender) : '') + ')</small></td><td style="font-size:0.84rem;color:var(--ink-muted)">' + esc(wd.mnemonic || wd.note || '') + '</td></tr>';
-      }
-      html += '</tbody></table></div></div>';
+
+    if (studyMode === 'chunked' && exs.length) {
+      var idx = Math.max(0, Math.min(exs.length - 1, ui.chunkIndex));
+      ui.chunkIndex = idx;
+      var inner = renderMorphemeLegend() + renderExampleCard(exs[idx]);
+      var prevBtn = idx > 0
+        ? '<button class="btn" data-action="prev-chunk">← Назад</button>'
+        : '<button class="btn" data-action="set-step" data-step="0">← К теории</button>';
+      var nextBtn = idx < exs.length - 1
+        ? '<button class="btn btn-primary" data-action="next-chunk">Следующий пример →</button>'
+        : '<button class="btn btn-primary" data-action="set-step" data-step="2">Закрепить на практике →</button>';
+      return renderChunkFrame(exs.length, idx, 'Разбор примеров', inner, nextBtn, prevBtn) +
+        '<div class="chunk-wrap">' + renderLessonVocabBlock(lessonWords, true) + '</div>';
     }
 
+    var html = renderMorphemeLegend();
+    for (var i = 0; i < exs.length; i++) {
+      html += renderExampleCard(exs[i]);
+    }
+    html += renderLessonVocabBlock(lessonWords, false);
     html += '<div style="display:flex;justify-content:space-between;gap:0.6rem;margin-top:1rem">';
     html += '<button class="btn" data-action="set-step" data-step="0">← Назад к теории</button>';
     html += '<button class="btn btn-primary" data-action="set-step" data-step="2">Далее: закрепить на практике →</button>';
@@ -295,45 +501,62 @@
     return html;
   }
 
-  function renderLessonPractice(lesson) {
-    var items = lesson.practice || [];
-    var ansMap = ui.practiceAnswers[lesson.id] || {};
-    var html = '<div class="card" style="margin-bottom:1rem;background:var(--surface-warm)"><strong>Тренировка с подсказками:</strong> отвечайте без страха ошибиться — после каждого клика вы увидите разбор правила.</div>';
-
-    for (var i = 0; i < items.length; i++) {
-      var q = items[i];
-      var st = ansMap[i] || {};
-      html += '<div class="question-card">';
-      html += '<div style="font-weight:700">Задание ' + (i + 1) + ' из ' + items.length + '</div>';
-      html += '<p style="margin:0.35rem 0">' + esc(q.prompt) + '</p>';
-      if (q.heb) {
-        html += '<div class="q-heb-box"><span class="heb heb-lg" lang="he" dir="rtl">' + esc(q.heb) + '</span></div>';
+  function renderPracticeCard(q, i, total, ansMap) {
+    var st = ansMap[i] || {};
+    var html = '<div class="question-card" style="margin-bottom:0">';
+    html += '<div style="font-weight:700">Задание ' + (i + 1) + ' из ' + total + '</div>';
+    html += '<p style="margin:0.35rem 0">' + esc(q.prompt) + '</p>';
+    if (q.heb) {
+      html += '<div class="q-heb-box"><span class="heb heb-lg" lang="he" dir="rtl">' + esc(q.heb) + '</span></div>';
+    }
+    if (q.hint) {
+      html += '<div><button class="btn btn-sm btn-ghost" data-action="toggle-hint" data-qidx="' + i + '">' + (st.showHint ? 'Скрыть подсказку' : 'Показать подсказку') + '</button></div>';
+      if (st.showHint) {
+        html += '<div class="hint-box">' + esc(q.hint) + '</div>';
       }
-      if (q.hint) {
-        html += '<div><button class="btn btn-sm btn-ghost" data-action="toggle-hint" data-qidx="' + i + '">' + (st.showHint ? 'Скрыть подсказку' : 'Показать подсказку') + '</button></div>';
-        if (st.showHint) {
-          html += '<div class="hint-box">' + esc(q.hint) + '</div>';
-        }
-      }
-      html += '<div class="options-grid">';
-      for (var o = 0; o < q.options.length; o++) {
-        var oCls = 'option-btn';
-        if (st.selected !== undefined) {
-          if (o === q.correctIndex) oCls += ' selected-correct';
-          else if (o === st.selected) oCls += ' selected-wrong';
-        }
-        html += '<button class="' + oCls + '" data-action="answer-practice" data-qidx="' + i + '" data-oidx="' + o + '">' + esc(q.options[o]) + '</button>';
-      }
-      html += '</div>';
+    }
+    html += '<div class="options-grid">';
+    for (var o = 0; o < q.options.length; o++) {
+      var oCls = 'option-btn';
       if (st.selected !== undefined) {
-        var isOk = st.selected === q.correctIndex;
-        html += '<div class="feedback-box ' + (isOk ? 'feedback-ok' : 'feedback-err') + '">';
-        html += '<strong>' + (isOk ? 'Верно! ' : 'Не совсем. ') + '</strong>' + esc(q.explain);
-        html += '</div>';
+        if (o === q.correctIndex) oCls += ' selected-correct';
+        else if (o === st.selected) oCls += ' selected-wrong';
       }
+      html += '<button class="' + oCls + '" data-action="answer-practice" data-qidx="' + i + '" data-oidx="' + o + '">' + esc(q.options[o]) + '</button>';
+    }
+    html += '</div>';
+    if (st.selected !== undefined) {
+      var isOk = st.selected === q.correctIndex;
+      html += '<div class="feedback-box ' + (isOk ? 'feedback-ok' : 'feedback-err') + '">';
+      html += '<strong>' + (isOk ? 'Верно! ' : 'Не совсем. ') + '</strong>' + esc(q.explain);
       html += '</div>';
     }
+    html += '</div>';
+    return html;
+  }
 
+  function renderLessonPractice(lesson, studyMode) {
+    var items = lesson.practice || [];
+    var ansMap = ui.practiceAnswers[lesson.id] || {};
+
+    if (studyMode === 'chunked' && items.length) {
+      var idx = Math.max(0, Math.min(items.length - 1, ui.chunkIndex));
+      ui.chunkIndex = idx;
+      var inner = '<p style="margin:0 0 0.75rem;font-size:0.9rem;color:var(--ink-muted)">Тренировка с подсказками — отвечайте спокойно, после выбора сразу появится объяснение.</p>' +
+        renderPracticeCard(items[idx], idx, items.length, ansMap);
+      var prevBtn = idx > 0
+        ? '<button class="btn" data-action="prev-chunk">← Назад</button>'
+        : '<button class="btn" data-action="set-step" data-step="1">← К примерам</button>';
+      var nextBtn = idx < items.length - 1
+        ? '<button class="btn btn-primary" data-action="next-chunk">Следующее задание →</button>'
+        : '<button class="btn btn-primary" data-action="set-step" data-step="3">Перейти к мини-экзамену →</button>';
+      return renderChunkFrame(items.length, idx, 'Практика', inner, nextBtn, prevBtn);
+    }
+
+    var html = '<div class="card" style="margin-bottom:1rem;background:var(--surface-warm)"><strong>Тренировка с подсказками:</strong> отвечайте без страха ошибиться — после каждого клика вы увидите разбор правила.</div>';
+    for (var i = 0; i < items.length; i++) {
+      html += '<div style="margin-bottom:1rem">' + renderPracticeCard(items[i], i, items.length, ansMap) + '</div>';
+    }
     html += '<div style="display:flex;justify-content:space-between;gap:0.6rem;margin-top:1rem">';
     html += '<button class="btn" data-action="set-step" data-step="1">← Назад к примерам</button>';
     html += '<button class="btn btn-primary" data-action="set-step" data-step="3">Перейти к мини-экзамену →</button>';
@@ -341,74 +564,97 @@
     return html;
   }
 
-  function renderLessonQuiz(lesson) {
+  function renderQuizCard(q, i, total, chosen, res) {
+    var html = '<div class="question-card" style="margin-bottom:0">';
+    html += '<div style="font-weight:700">Вопрос ' + (i + 1) + ' из ' + total + '</div>';
+    html += '<p style="margin:0.35rem 0">' + esc(q.prompt) + '</p>';
+    if (q.heb) {
+      html += '<div class="q-heb-box"><span class="heb heb-lg" lang="he" dir="rtl">' + esc(q.heb) + '</span></div>';
+    }
+    html += '<div class="options-grid">';
+    for (var o = 0; o < q.options.length; o++) {
+      var oCls = 'option-btn';
+      if (res) {
+        if (o === q.correctIndex) oCls += ' selected-correct';
+        else if (o === chosen) oCls += ' selected-wrong';
+      } else if (o === chosen) {
+        oCls += ' selected-correct';
+      }
+      html += '<button class="' + oCls + '" ' + (res ? 'disabled ' : '') + 'data-action="select-quiz" data-qidx="' + i + '" data-oidx="' + o + '">' + esc(q.options[o]) + '</button>';
+    }
+    html += '</div>';
+    if (res) {
+      var ok = chosen === q.correctIndex;
+      html += '<div class="feedback-box ' + (ok ? 'feedback-ok' : 'feedback-err') + '"><strong>' + (ok ? 'Верно! ' : 'Ошибка. ') + '</strong>' + esc(q.explain) + '</div>';
+    }
+    html += '</div>';
+    return html;
+  }
+
+  function renderQuizResultCard(lesson, res) {
+    var pct = Math.round((res.score / res.total) * 100);
+    var html = '<div class="card" style="margin-top:1rem;border-width:2px;border-color:' + (res.passed ? 'var(--success)' : 'var(--accent)') + '">';
+    html += '<h3 style="margin-top:0">Результат: ' + res.score + ' из ' + res.total + ' (' + pct + '%)</h3>';
+    if (res.passed) {
+      html += '<p style="color:var(--success);font-weight:600">Отлично! Тема зачтена, следующий урок открыт, а лексика урока добавлена в тренажёр SRS.</p>';
+    } else {
+      html += '<p style="color:var(--accent);font-weight:600">Нужно минимум 75%. Просмотрите объяснения и попробуйте ещё раз!</p>';
+    }
+    html += '<div style="display:flex;flex-wrap:wrap;gap:0.6rem">';
+    html += '<button class="btn" data-action="retry-quiz">Пройти заново</button>';
+    var list = App.LESSONS || [];
+    var next = null;
+    for (var k = 0; k < list.length; k++) {
+      if (list[k].id === lesson.id && k + 1 < list.length) {
+        next = list[k + 1];
+        break;
+      }
+    }
+    if (next && App.Storage.isLessonUnlocked(next.id)) {
+      html += '<button class="btn btn-primary" data-action="open-lesson" data-lesson="' + esc(next.id) + '">Следующий урок →</button>';
+    } else {
+      html += '<button class="btn btn-primary" data-action="close-lesson">Вернуться к карте курса</button>';
+    }
+    html += '</div></div>';
+    return html;
+  }
+
+  function renderLessonQuiz(lesson, studyMode) {
     var items = lesson.quiz || [];
     var qAns = ui.quizAnswers[lesson.id] || {};
     var res = ui.quizSubmitted[lesson.id];
+    var answeredCount = Object.keys(qAns).length;
 
-    var html = '<div class="card" style="margin-bottom:1rem;background:var(--surface-warm)"><strong>Контрольный мини-экзамен:</strong> наберите от <strong>75%</strong>, чтобы закрепить тему, разблокировать следующий урок и добавить слова темы в интервальное повторение.</div>';
-
-    for (var i = 0; i < items.length; i++) {
-      var q = items[i];
-      var chosen = qAns[i];
-      html += '<div class="question-card">';
-      html += '<div style="font-weight:700">Вопрос ' + (i + 1) + ' из ' + items.length + '</div>';
-      html += '<p style="margin:0.35rem 0">' + esc(q.prompt) + '</p>';
-      if (q.heb) {
-        html += '<div class="q-heb-box"><span class="heb heb-lg" lang="he" dir="rtl">' + esc(q.heb) + '</span></div>';
-      }
-      html += '<div class="options-grid">';
-      for (var o = 0; o < q.options.length; o++) {
-        var oCls = 'option-btn';
-        if (res) {
-          if (o === q.correctIndex) oCls += ' selected-correct';
-          else if (o === chosen) oCls += ' selected-wrong';
-        } else if (o === chosen) {
-          oCls += ' selected-correct';
-        }
-        html += '<button class="' + oCls + '" ' + (res ? 'disabled ' : '') + 'data-action="select-quiz" data-qidx="' + i + '" data-oidx="' + o + '">' + esc(q.options[o]) + '</button>';
-      }
-      html += '</div>';
-      if (res) {
-        var ok = chosen === q.correctIndex;
-        html += '<div class="feedback-box ' + (ok ? 'feedback-ok' : 'feedback-err') + '"><strong>' + (ok ? 'Верно! ' : 'Ошибка. ') + '</strong>' + esc(q.explain) + '</div>';
-      }
-      html += '</div>';
+    if (studyMode === 'chunked' && items.length) {
+      var idx = Math.max(0, Math.min(items.length - 1, ui.chunkIndex));
+      ui.chunkIndex = idx;
+      var inner = '<p style="margin:0 0 0.75rem;font-size:0.9rem;color:var(--ink-muted)">Мини-экзамен (порог 75% открывает следующий урок). Отвечайте по одному вопросу:</p>' +
+        renderQuizCard(items[idx], idx, items.length, qAns[idx], res);
+      var prevBtn = idx > 0
+        ? '<button class="btn" data-action="prev-chunk">← Пред. вопрос</button>'
+        : '<button class="btn" data-action="set-step" data-step="2">← К практике</button>';
+      var nextBtn = idx < items.length - 1
+        ? '<button class="btn btn-primary" data-action="next-chunk">След. вопрос →</button>'
+        : (!res
+          ? '<button class="btn btn-success" ' + (answeredCount < items.length ? 'disabled ' : '') + 'data-action="submit-quiz">Проверить тест (' + answeredCount + '/' + items.length + ')</button>'
+          : '<span></span>');
+      var out = renderChunkFrame(items.length, idx, 'Мини-экзамен', inner, nextBtn, prevBtn);
+      if (res) out += '<div class="chunk-wrap">' + renderQuizResultCard(lesson, res) + '</div>';
+      return out;
     }
 
+    var html = '<div class="card" style="margin-bottom:1rem;background:var(--surface-warm)"><strong>Контрольный мини-экзамен:</strong> наберите от <strong>75%</strong>, чтобы закрепить тему, разблокировать следующий урок и добавить слова темы в интервальное повторение.</div>';
+    for (var i = 0; i < items.length; i++) {
+      html += '<div style="margin-bottom:1rem">' + renderQuizCard(items[i], i, items.length, qAns[i], res) + '</div>';
+    }
     if (!res) {
-      var answeredCount = Object.keys(qAns).length;
       html += '<div style="display:flex;justify-content:space-between;align-items:center;gap:0.6rem">';
       html += '<button class="btn" data-action="set-step" data-step="2">← Назад к практике</button>';
       html += '<button class="btn btn-success" ' + (answeredCount < items.length ? 'disabled ' : '') + 'data-action="submit-quiz">Проверить тест (' + answeredCount + '/' + items.length + ')</button>';
       html += '</div>';
     } else {
-      var pct = Math.round((res.score / res.total) * 100);
-      html += '<div class="card" style="border-width:2px;border-color:' + (res.passed ? 'var(--success)' : 'var(--accent)') + '">';
-      html += '<h3 style="margin-top:0">Результат: ' + res.score + ' из ' + res.total + ' (' + pct + '%)</h3>';
-      if (res.passed) {
-        html += '<p style="color:var(--success);font-weight:600">Отлично! Тема зачтена, следующий урок открыт, а лексика урока добавлена в тренажёр SRS.</p>';
-      } else {
-        html += '<p style="color:var(--accent);font-weight:600">Нужно минимум 75%. Просмотрите объяснения выше и попробуйте ещё раз!</p>';
-      }
-      html += '<div style="display:flex;flex-wrap:wrap;gap:0.6rem">';
-      html += '<button class="btn" data-action="retry-quiz">Пройти заново</button>';
-      var list = App.LESSONS || [];
-      var next = null;
-      for (var k = 0; k < list.length; k++) {
-        if (list[k].id === lesson.id && k + 1 < list.length) {
-          next = list[k + 1];
-          break;
-        }
-      }
-      if (next && App.Storage.isLessonUnlocked(next.id)) {
-        html += '<button class="btn btn-primary" data-action="open-lesson" data-lesson="' + esc(next.id) + '">Следующий урок →</button>';
-      } else {
-        html += '<button class="btn btn-primary" data-action="close-lesson">Вернуться к карте курса</button>';
-      }
-      html += '</div></div>';
+      html += renderQuizResultCard(lesson, res);
     }
-
     return html;
   }
 
@@ -967,15 +1213,34 @@
         ui.view = 'course';
         ui.activeLessonId = lid;
         ui.lessonStep = 0;
+        ui.chunkIndex = 0;
         render();
         window.scrollTo({ top: 0, behavior: 'smooth' });
       } else if (action === 'close-lesson') {
         ui.activeLessonId = null;
+        ui.chunkIndex = 0;
         render();
         window.scrollTo({ top: 0, behavior: 'smooth' });
       } else if (action === 'set-step') {
         ui.lessonStep = parseInt(target.getAttribute('data-step'), 10) || 0;
+        ui.chunkIndex = 0;
         if (ui.activeLessonId) App.Storage.setLessonStep(ui.activeLessonId, ui.lessonStep);
+        render();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      } else if (action === 'set-study-mode') {
+        App.Storage.setStudyMode(target.getAttribute('data-mode'));
+        ui.chunkIndex = 0;
+        render();
+      } else if (action === 'set-chunk') {
+        ui.chunkIndex = parseInt(target.getAttribute('data-chunk'), 10) || 0;
+        render();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      } else if (action === 'prev-chunk') {
+        ui.chunkIndex = Math.max(0, ui.chunkIndex - 1);
+        render();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      } else if (action === 'next-chunk') {
+        ui.chunkIndex += 1;
         render();
         window.scrollTo({ top: 0, behavior: 'smooth' });
       } else if (action === 'toggle-hint') {
@@ -1126,6 +1391,9 @@
       var el = e.target;
       if (el.id === 'toggle-niqqud') {
         ui.showNiqqud = el.checked;
+        render();
+      } else if (el.id === 'toggle-lesson-translit') {
+        ui.showTranslit = el.checked;
         render();
       } else if (el.id === 'vocab-lesson-select') {
         ui.vocabLesson = el.value;
