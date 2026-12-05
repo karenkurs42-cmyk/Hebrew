@@ -9,6 +9,14 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Serif+Hebrew:wght@400;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/styles.css" />
+  <script>
+    try {
+      var saved = JSON.parse(localStorage.getItem('ivrit_exam_app_v1') || 'null');
+      if (saved && saved.theme === 'dark') {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      }
+    } catch (e) {}
+  </script>
 </head>
 <body>
   <div class="app-shell">
@@ -35,6 +43,7 @@
             <span class="mode-toggle-slider"></span>
             <span class="mode-toggle-label">Все темы открыты</span>
           </label>
+          <button class="icon-btn" id="btn-theme" type="button" title="Переключить дневную / ночную тему">🌙 Ночь</button>
           <button class="icon-btn" id="btn-backup" type="button" title="Сохранить или перенести прогресс">Прогресс</button>
         </div>
       </div>

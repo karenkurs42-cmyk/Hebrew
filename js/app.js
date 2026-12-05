@@ -1132,6 +1132,14 @@
     if (freeToggle) {
       freeToggle.checked = App.Storage.getState().freeMode;
     }
+    var theme = App.Storage.getTheme();
+    if (document.documentElement && document.documentElement.setAttribute) {
+      document.documentElement.setAttribute('data-theme', theme);
+    }
+    var btnTheme = document.getElementById('btn-theme');
+    if (btnTheme) {
+      btnTheme.textContent = theme === 'dark' ? '☀️ День' : '🌙 Ночь';
+    }
   }
 
   function render() {
@@ -1183,6 +1191,15 @@
       freeToggle.addEventListener('change', function (e) {
         App.Storage.setFreeMode(e.target.checked);
         render();
+      });
+    }
+
+    var btnTheme = document.getElementById('btn-theme');
+    if (btnTheme) {
+      btnTheme.addEventListener('click', function () {
+        var next = App.Storage.getTheme() === 'dark' ? 'light' : 'dark';
+        App.Storage.setTheme(next);
+        syncNavUI();
       });
     }
 

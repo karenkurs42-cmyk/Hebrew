@@ -10,6 +10,7 @@
       version: 1,
       freeMode: false,
       studyMode: 'chunked', // 'chunked' (порционно) | 'full' (вся тема сразу)
+      theme: 'light', // 'light' | 'dark'
       lessons: {}, // { [lessonId]: { step: 0..3, completed: bool, quizScore: number, quizTotal: number, lastAt: number } }
       srs: {},     // { [wordId]: { reps, intervalDays, ease, dueAt, lapses, lastRatedAt } }
       streak: { days: 0, lastDay: null }
@@ -25,6 +26,7 @@
           version: 1,
           freeMode: Boolean(obj.freeMode),
           studyMode: obj.studyMode === 'full' ? 'full' : 'chunked',
+          theme: obj.theme === 'dark' ? 'dark' : 'light',
           lessons: obj.lessons && typeof obj.lessons === 'object' ? obj.lessons : def.lessons,
           srs: obj.srs && typeof obj.srs === 'object' ? obj.srs : def.srs,
           streak: obj.streak && typeof obj.streak === 'object' ? obj.streak : def.streak
@@ -80,6 +82,17 @@
     setStudyMode: function (mode) {
       var st = this.load();
       st.studyMode = mode === 'full' ? 'full' : 'chunked';
+      this.save();
+    },
+
+    getTheme: function () {
+      var st = this.load();
+      return st.theme === 'dark' ? 'dark' : 'light';
+    },
+
+    setTheme: function (theme) {
+      var st = this.load();
+      st.theme = theme === 'dark' ? 'dark' : 'light';
       this.save();
     },
 
