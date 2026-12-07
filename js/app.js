@@ -11,6 +11,10 @@
       .replace(/"/g, '&quot;');
   }
 
+  function escNiqqud(str) {
+    return esc(str).replace(/(\u25CC[\u0591-\u05C7]+)/g, '<span class="niqqud-glyph" lang="he" dir="ltr">$1</span>');
+  }
+
   function shuffle(arr) {
     var copy = arr.slice();
     for (var i = copy.length - 1; i > 0; i--) {
@@ -505,14 +509,14 @@
     var st = ansMap[i] || {};
     var html = '<div class="question-card" style="margin-bottom:0">';
     html += '<div style="font-weight:700">Задание ' + (i + 1) + ' из ' + total + '</div>';
-    html += '<p style="margin:0.35rem 0">' + esc(q.prompt) + '</p>';
+    html += '<p style="margin:0.35rem 0">' + escNiqqud(q.prompt) + '</p>';
     if (q.heb) {
       html += '<div class="q-heb-box"><span class="heb heb-lg" lang="he" dir="rtl">' + esc(q.heb) + '</span></div>';
     }
     if (q.hint) {
       html += '<div><button class="btn btn-sm btn-ghost" data-action="toggle-hint" data-qidx="' + i + '">' + (st.showHint ? 'Скрыть подсказку' : 'Показать подсказку') + '</button></div>';
       if (st.showHint) {
-        html += '<div class="hint-box">' + esc(q.hint) + '</div>';
+        html += '<div class="hint-box">' + escNiqqud(q.hint) + '</div>';
       }
     }
     html += '<div class="options-grid">';
@@ -522,13 +526,13 @@
         if (o === q.correctIndex) oCls += ' selected-correct';
         else if (o === st.selected) oCls += ' selected-wrong';
       }
-      html += '<button class="' + oCls + '" data-action="answer-practice" data-qidx="' + i + '" data-oidx="' + o + '">' + esc(q.options[o]) + '</button>';
+      html += '<button class="' + oCls + '" data-action="answer-practice" data-qidx="' + i + '" data-oidx="' + o + '">' + escNiqqud(q.options[o]) + '</button>';
     }
     html += '</div>';
     if (st.selected !== undefined) {
       var isOk = st.selected === q.correctIndex;
       html += '<div class="feedback-box ' + (isOk ? 'feedback-ok' : 'feedback-err') + '">';
-      html += '<strong>' + (isOk ? 'Верно! ' : 'Не совсем. ') + '</strong>' + esc(q.explain);
+      html += '<strong>' + (isOk ? 'Верно! ' : 'Не совсем. ') + '</strong>' + escNiqqud(q.explain);
       html += '</div>';
     }
     html += '</div>';
@@ -567,7 +571,7 @@
   function renderQuizCard(q, i, total, chosen, res) {
     var html = '<div class="question-card" style="margin-bottom:0">';
     html += '<div style="font-weight:700">Вопрос ' + (i + 1) + ' из ' + total + '</div>';
-    html += '<p style="margin:0.35rem 0">' + esc(q.prompt) + '</p>';
+    html += '<p style="margin:0.35rem 0">' + escNiqqud(q.prompt) + '</p>';
     if (q.heb) {
       html += '<div class="q-heb-box"><span class="heb heb-lg" lang="he" dir="rtl">' + esc(q.heb) + '</span></div>';
     }
@@ -580,12 +584,12 @@
       } else if (o === chosen) {
         oCls += ' selected-correct';
       }
-      html += '<button class="' + oCls + '" ' + (res ? 'disabled ' : '') + 'data-action="select-quiz" data-qidx="' + i + '" data-oidx="' + o + '">' + esc(q.options[o]) + '</button>';
+      html += '<button class="' + oCls + '" ' + (res ? 'disabled ' : '') + 'data-action="select-quiz" data-qidx="' + i + '" data-oidx="' + o + '">' + escNiqqud(q.options[o]) + '</button>';
     }
     html += '</div>';
     if (res) {
       var ok = chosen === q.correctIndex;
-      html += '<div class="feedback-box ' + (ok ? 'feedback-ok' : 'feedback-err') + '"><strong>' + (ok ? 'Верно! ' : 'Ошибка. ') + '</strong>' + esc(q.explain) + '</div>';
+      html += '<div class="feedback-box ' + (ok ? 'feedback-ok' : 'feedback-err') + '"><strong>' + (ok ? 'Верно! ' : 'Ошибка. ') + '</strong>' + escNiqqud(q.explain) + '</div>';
     }
     html += '</div>';
     return html;
@@ -812,9 +816,9 @@
           App.stripNiqqud(w.heb).indexOf(query) !== -1
         );
       });
-      html += '<div style="margin-bottom:0.85rem"><input type="search" id="dict-search-input" style="width:100%;max-width:420px" placeholder="Поиск по русскому, ивриту или транслитерации..." value="' + esc(ui.dictSearch) + '"></div>';
+      html += '<div style="margin-bottom:0.85rem"><input type="search" id="dict-search-input" style="width:100%;max-width:420px" placeholder="Поиск по русскому, древнееврейскому или транслитерации..." value="' + esc(ui.dictSearch) + '"></div>';
       html += '<div class="card"><div class="table-wrap"><table class="grammar-table">';
-      html += '<thead><tr><th>Иврит</th><th>Транслит.</th><th>Перевод</th><th>Часть речи / Заметка</th></tr></thead><tbody>';
+      html += '<thead><tr><th>Древнеевр.</th><th>Транслит.</th><th>Перевод</th><th>Часть речи / Заметка</th></tr></thead><tbody>';
       for (var d = 0; d < list.length; d++) {
         var row = list[d];
         html += '<tr><td class="heb-cell">' + esc(renderHebrew(row.heb)) + '</td><td class="translit">' + esc(row.translit) + '</td><td><strong>' + esc(row.ru) + '</strong></td><td style="font-size:0.84rem;color:var(--ink-muted)">' + esc(row.chapter + ' · ' + row.pos + (row.gender ? ' ' + row.gender : '')) + (row.mnemonic || row.note ? '<br>' + esc(row.mnemonic || row.note) : '') + '</td></tr>';
@@ -895,7 +899,7 @@
       html += '<div style="font-size:1.5rem">→</div>';
       html += '<div><div style="font-size:0.78rem;color:var(--ink-muted)">Результат: ' + esc(curF.ru) + '</div><span class="heb heb-xl" style="color:var(--primary)" lang="he" dir="rtl">' + esc(curF.out) + '</span></div>';
       html += '</div>';
-      html += '<div class="callout callout-info"><strong>Почему именно так:</strong> ' + esc(curF.rule) + '</div>';
+      html += '<div class="callout callout-info"><strong>Почему именно так:</strong> ' + escNiqqud(curF.rule) + '</div>';
       html += '</div>';
 
       // Mini-drill on prefixes
@@ -920,7 +924,7 @@
       html += '</div>';
       if (ui.prefixQuiz.selected !== null) {
         var ok = ui.prefixQuiz.selected === pqAns.out;
-        html += '<div class="feedback-box ' + (ok ? 'feedback-ok' : 'feedback-err') + '"><strong>' + (ok ? 'Верно! ' : 'Правильно: ' + esc(pqAns.out) + '. ') + '</strong>' + esc(pqAns.rule) + '</div>';
+        html += '<div class="feedback-box ' + (ok ? 'feedback-ok' : 'feedback-err') + '"><strong>' + (ok ? 'Верно! ' : 'Правильно: ' + esc(pqAns.out) + '. ') + '</strong>' + escNiqqud(pqAns.rule) + '</div>';
         html += '<div style="margin-top:0.75rem;text-align:right"><button class="btn btn-primary btn-sm" data-action="next-prefix-quiz">Следующая комбинация →</button></div>';
       }
       html += '</div>';
@@ -941,7 +945,7 @@
       html += '<div class="parser-grid">';
       var selects = [
         { key: 'prefix', label: '2. Префикс', opts: ['Нет', 'ו-последовательное', 'ו-соединительное', 'Предлог (לְ)', 'Вопросит. (הֲ)', 'Артикль'] },
-        { key: 'stem', label: '3. Порода', opts: ['Каль (Qal)', 'Нифаль', 'Пиель', 'Пуаль', 'Хифиль', 'Хофаль', 'Хитпаель'] },
+        { key: 'stem', label: '3. Порода', opts: ['Каль (Qal)', 'Нифаль', 'Пиэль', 'Пуаль', 'Хифиль', 'Хофаль', 'Хитпаэль'] },
         { key: 'form', label: '4. Аналит. форма', opts: ['Перфект', 'Имперфект', 'Имперфект (wayyiqtol)', 'Императив', 'Причастие (акт.)', 'Причастие (пасс.)', 'Инфинитив сопряжённый', 'Инфинитив абсолютный'] },
         { key: 'person', label: '5. Лицо', opts: ['I', 'II', 'III', '—'] },
         { key: 'gender', label: '6. Род', opts: ['м', 'ж', 'общ', '—'] },
@@ -974,7 +978,7 @@
         var rootOk = !inp.root.trim() || App.stripNiqqud(inp.root.trim()).replace(/ש/g, 'ש') === App.stripNiqqud(item.root);
 
         html += '<div class="feedback-box ' + (matchCount === 6 && rootOk ? 'feedback-ok' : 'feedback-err') + '" style="margin-top:1rem">';
-        html += '<strong>Совпало параметров: ' + matchCount + ' из 6.</strong> ' + esc(item.explain);
+        html += '<strong>Совпало параметров: ' + matchCount + ' из 6.</strong> ' + escNiqqud(item.explain);
         html += '</div>';
 
         html += '<div class="table-wrap" style="margin-top:0.75rem"><table class="grammar-table"><thead><tr><th>1. Слово</th><th>2. Префикс</th><th>3. Порода</th><th>4. Форма</th><th>5. Лицо</th><th>6. Род</th><th>7. Чис.</th><th>8. Корень и Значение</th></tr></thead><tbody>';
@@ -999,7 +1003,7 @@
       html += '<div class="stat-box"><div class="stat-label">Ключевая форма</div><div style="font-weight:700">' + esc(sc.focusForm) + '</div></div>';
       html += '</div>';
 
-      html += '<p style="font-weight:700">' + esc(sc.question) + '</p>';
+      html += '<p style="font-weight:700">' + escNiqqud(sc.question) + '</p>';
       html += '<div class="options-grid">';
       for (var si = 0; si < sc.options.length; si++) {
         var sCls = 'option-btn';
@@ -1007,13 +1011,13 @@
           if (si === sc.correctIndex) sCls += ' selected-correct';
           else if (si === ui.syntaxSelected) sCls += ' selected-wrong';
         }
-        html += '<button class="' + sCls + '" data-action="answer-syntax" data-oidx="' + si + '">' + esc(sc.options[si]) + '</button>';
+        html += '<button class="' + sCls + '" data-action="answer-syntax" data-oidx="' + si + '">' + escNiqqud(sc.options[si]) + '</button>';
       }
       html += '</div>';
 
       if (ui.syntaxSelected !== null) {
         var sOk = ui.syntaxSelected === sc.correctIndex;
-        html += '<div class="feedback-box ' + (sOk ? 'feedback-ok' : 'feedback-err') + '"><strong>' + (sOk ? 'Верно! ' : 'Разбор: ') + '</strong>' + esc(sc.explain) + '</div>';
+        html += '<div class="feedback-box ' + (sOk ? 'feedback-ok' : 'feedback-err') + '"><strong>' + (sOk ? 'Верно! ' : 'Разбор: ') + '</strong>' + escNiqqud(sc.explain) + '</div>';
       }
 
       html += '<div style="display:flex;justify-content:space-between;margin-top:1rem">';
